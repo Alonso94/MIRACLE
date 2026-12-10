@@ -1,0 +1,213 @@
+# MIRACLE Real Arena 55 cm - Franka interface config (packaged default used by
+# _load_config / RealWorldMiracleEnv). Copy it for your rig and edit franka_ip,
+# the camera sources and the measured geometry below. The robot acts as a planar
+# pusher; the policy commands (x, y) in MIRACLE-normalized arena coordinates.
+
+schema_version: 1
+version: "v0.1"
+
+# ---------------------------------------------------------------------------
+# Connection and low-level control
+# ---------------------------------------------------------------------------
+interface:
+  # Arm driver: franky_server | franky | mock.
+  # franky_server is the production kind for training/evaluation runs: franky
+  # (libfranka bindings) runs in a dedicated torch-free process
+  # (control/robot_server.py), so the 1 kHz FCI loop never shares an interpreter
+  # or CPU cores with PyTorch/perception. Plain 'franky' (in-process) is used by
+  # the calibration/test scripts. libfranka allows a single FCI connection, so
+  # never run both at once (stop the server first:
+  # python control/robot_server.py --config <this file> --shutdown).
+  kind: "franky_server"
+  move_duration_s: 3.0           # per-motion trajectory duration
+  franka_ip: "10.10.10.10"       # Franka controller IP (FCI must be enabled)
+  relative_dynamics_factor: 0.05 # franky speed/accel scaling (0..1)
+  # Bound on how long any single franky move() may block, so a stalled real-time
+  # link becomes a bounded, retryable fault instead of an indefinite hang.
+  motion_timeout_s: 10.0
+  home_tries: 5
+  # Regime RealWorldMiracleEnv.step() uses for robot_type 'realrobot':
+  #   attractor -- production. The action is a per-step delta on a persistent
+  #                position target, g <- clip(g + step_scale_norm * a); a servo in
+  #                the robot server chases it with saturated proportional velocity
+  #                commands. disengage() idles the controller during updates.
+  #   velocity  -- raw velocity streaming.
+  #   position  -- one blocking Cartesian move per step.
+  control_regime: attractor      # attractor | velocity | position
+  attractor:
+    step_scale_norm: 0.10        # target moves this much (normalized) per unit action
+    kp_per_s: 1.25               # v = sat_vmax(kp * (target - ee)); matched to the lag of
+                                 # the simulated point-mass proxy
+    max_speed_mps: 0.10          # chase speed ceiling (v_max)
+    deadband_m: 0.002            # hold still within this of the target
+    accel_limit_mps2: 1.0        # driver acceleration limit in the attractor regime
+    servo_hz: 25.0               # server-side chase loop rate
+    action_duration_s: 0.4       # env hold per step before observing
+  # Cartesian velocity streaming (velocity regime, and the attractor's transport)
+  velocity:
+    max_speed_mps: 0.027         # EE speed at |action| = 1 (velocity regime only)
+    control_hz: 20.0             # driver streaming rate
+    action_duration_s: 0.4       # env hold per velocity action (< watchdog_ms)
+    accel_limit_mps2: 1.0
+    watchdog_ms: 600.0           # zero velocity if no fresh action within this; must
+                                 # exceed action_duration_s * 1000
+    backstop_ms: 900.0           # per-motion hardware self-terminate (> watchdog)
+  # Robot-server process (kind: franky_server). Real-time knobs are best-effort:
+  # grant CAP_SYS_NICE to the venv python for SCHED_FIFO; without it the server
+  # degrades gracefully. Pin the training process to the complementary cores
+  # (run_realworld.py --train_affinity).
+  server:
+    socket: /tmp/miracle_robot_server.sock
+    authkey: miracle-robot
+    backend: franky              # driver the server opens (franky | mock)
+    autospawn: true              # client spawns the server if none is listening
+    spawn_timeout_s: 20
+    rt_priority: 50              # SCHED_FIFO priority; 0 disables
+    cpu_affinity: [6, 7]         # server cores; [] disables pinning
+    idle_timeout_s: 300          # engaged + silent client this long -> auto-Idle
+  # Payload declaration (libfranka setLoad), applied once per FCI connection.
+  # Gravity compensation uses m_ee (Desk end-effector setting) + this load; they
+  # add, so set the Desk end effector to "None" and declare the tool here.
+  # Omit the block to leave the Desk configuration untouched.
+  load:
+    mass_kg: 0.2                 # push tool + wrist camera
+    com_m: [0.0, 0.0, 0.04]      # centre of mass in the flange frame (m)
+    inertia_kgm2: [0.0001, 0, 0, 0, 0.0001, 0, 0, 0, 0.0001]  # row-major 3x3
+
+# ---------------------------------------------------------------------------
+# Pushing geometry (robot base frame, metres) -- see base_arm_control.Calib
+# ---------------------------------------------------------------------------
+control:
+  # Absolute EE z while pushing; must sit below the object's top surface. At reset
+  # it is normally replaced by the tactile probe (reset.probe_object_top) as
+  # object_top - push_contact_depth_m; this is the fallback.
+  push_height_m: 0.019
+  push_contact_depth_m: 0.006    # ride this far below the measured object top
+  hover_height_m: 0.045          # EE z when moving between targets / over sockets
+  # Play-surface protection. The overlay top sits this far above the calibrated
+  # board plane (keep matched to configs/arena_55cm.yaml).
+  play_surface_above_board_m: 0.008
+  min_tip_clearance_above_surface_m: 0.003   # pin tip stays >= 3 mm above the overlay
+  tool_tip_offset_m: 0.0         # flange->tip distance if the TCP is not the pin tip
+  # The commanded EE z is hard-floored to
+  #   table_z + play_surface_above_board_m + min_tip_clearance_above_surface_m
+  #   + tool_tip_offset_m.
+  # table_z comes from the wrist hand-eye solve, whose z is its weakest-conditioned
+  # axis. If the base-to-arena-surface height has been measured directly, set it
+  # here to override the calibrated table_z (the planar x, y fit is kept).
+  known_table_z_m: 0.005
+  # Fixed top-down TCP orientation (quat xyzw); null uses the arm's home orientation.
+  ee_orientation_xyzw: null
+  # Flange-down safety: after each move the achieved tool axis is checked and the
+  # motion aborted (recover()) if it tilts more than max_tool_tilt_deg from down.
+  enforce_tool_down: true
+  max_tool_tilt_deg: 15
+  tool_axis_local: [0.0, 0.0, 1.0]  # EE-frame approach axis (Franka flange +Z)
+  settle_time_s: 0.4             # pause after a motion before reading pose
+  # Safety clamp box in the robot base frame (metres). Targets are clipped to it.
+  workspace_clip_m:
+    x: [0.20, 0.75]
+    y: [-0.35, 0.35]
+    z: [0.020, 0.300]
+  # Normalized +-1 is the arena wall itself (+-275 mm). Every commanded (x, y),
+  # from policy actions and from reset drags, is clamped to +-safe_norm_limit.
+  safe_norm_limit: 0.9
+  max_step_norm: 0.0587          # per-step cap in the position regime
+
+# ---------------------------------------------------------------------------
+# Calibration: arena <-> robot base rigid transform
+# ---------------------------------------------------------------------------
+calibration:
+  # Saved transform (relative to configs/), written by
+  # scripts/real_world/calibrate_rig.py for each rig (not shipped).
+  file: "arena_robot_calib.npz"
+  # A wrist camera views the four arena-corner tags from several robot poses;
+  # cv2.calibrateRobotWorldHandEye solves arena<->robot and the camera mount in
+  # one shot (see control/wrist_calibration.py).
+  method: "wrist_markers"        # wrist_markers | touch_grid
+  # The wrist camera is a perception.BaseCamera like the external camera; address
+  # a specific unit ('zed:<serial>' / 'realsense:<serial>' / USB index) so the two
+  # do not clash. Both cameras key off the same corner tags (shared arena frame).
+  wrist_camera:
+    source: "realsense"
+    intrinsics_npz: "wrist_intrinsics.npz"   # only if the camera can't self-report K (USB)
+    tag_mm: 35                   # corner-tag printed size
+  # Horizontal camera -> pin offset in arena mm, [dx, dy]; measure for your build.
+  camera_ee_offset_mm: [80.0, 0.0]
+  # Robot poses (base frame) that view the corner tags with varied orientation.
+  # When empty, calibration searches automatically: it parks the wrist over the
+  # arena centre, sweeps the wrist yaw to locate the tags and collects a view at
+  # every pose that sees >= 2 tags (see scripts/real_world/calibrate_rig.py).
+  view_poses: []
+  search:
+    center_x_m: 0.50             # base +x of the arena centre
+    center_y_m: 0.0              # base +y of the arena centre
+    yaw_max_deg: 120             # sweep the wrist yaw over +-this
+    yaw_step_deg: 30
+    tilt_deg: 12                 # small tilt added at the best yaws (pure yaw is degenerate)
+  # Reset/observe pose: flange height at which the wrist camera sees the arena.
+  reset_observe_pose:
+    flange_above_board_m: 0.48
+    orientation: top_down
+
+# ---------------------------------------------------------------------------
+# Autonomous reset
+# ---------------------------------------------------------------------------
+reset:
+  # MoveToRegion: send the EE to the task's robot start pose.
+  # FixColour / MoveToCorner: socket-drag each object to its target (x, y).
+  mode: "auto"                   # auto | manual (human places objects)
+  socket_offset_mm: 17.5         # match object_reset_socket_offset_mm in arena_55cm.yaml
+  drag_speed_scale: 1.0
+  max_place_error_mm: 12.0       # accept a placement within this of the target
+  refine_iters: 2                # closed-loop drag passes after the first (0 disables)
+  # Tactile object-top probe: once per session, feel down onto the first object and
+  # measure its top surface; push z and the socket-engage depth derive from it.
+  probe_object_top: true
+  probe_step_m: 0.001
+  probe_contact_tol_m: 0.001     # z tracking error that counts as contact
+  drag_substeps: 3               # re-check the pin is still seated along the drag
+  # Socket-drag geometry above the calibrated board plane (match arena_55cm.yaml).
+  object_top_above_board_m: 0.022
+  socket_depth_m: 0.005
+  socket_engage_clearance_m: 0.001   # tip above the socket bottom while dragging
+  # Socket engagement: one attempt at the socket position estimated from the
+  # object's ArUco tag, then a tactile classification of where the pin stopped
+  # (on the object top / seated in the socket / free air beside the object).
+  seat_probe_below_socket_m: 0.003   # command this far past the socket bottom
+  seat_min_depth_m: 0.0015           # deeper than this below the top -> seated
+  seat_depth_tol_m: 0.0015
+  seat_approach_clear_m: 0.002       # fast approach to this height above the top
+  seat_step_m: 0.0005                # then feel down in these increments
+  # If the pin lands on the object next to the socket, press lightly and trace a
+  # small outward spiral so the conical pin tip can catch the socket rim.
+  # seat_jitter_points: 0 disables it.
+  seat_jitter_points: 12
+  seat_jitter_radius_mm: 2.0
+  seat_jitter_turns: 2.0
+  seat_jitter_press_m: 0.002
+  seat_z_tol_m: 0.0015               # z slip that counts as losing engagement mid-drag
+  # Post-drag readback: lift (default hover_height_m + 0.10 m) and shift laterally
+  # so the external camera has a clear view of the placed object.
+  # readback_height_m: 0.15
+  readback_lateral_offset_norm: 0.3
+  # Wrist-camera reset refinement: flange height for the look at an object before
+  # engaging, and the calibration-drift alarm threshold.
+  wrist_view_above_board_m: 0.09
+  max_calib_drift_mm: 3.0
+
+# ---------------------------------------------------------------------------
+# Real-world FixColour instance matched to the physical object inventory.
+# Regions are printed cards; one object is the odd-one-out (wrong colour for its
+# region) and must be pushed out. Coordinates are MIRACLE-normalized [-1, 1].
+# ---------------------------------------------------------------------------
+fixcolour_real:
+  regions:
+    - { color: green, center_norm: [-0.45,  0.35], size_norm: [0.45, 0.45] }
+    - { color: blue,  center_norm: [ 0.45,  0.35], size_norm: [0.45, 0.45] }
+    - { color: red,   center_norm: [ 0.00, -0.45], size_norm: [0.45, 0.45] }
+  blocks:
+    # entity_name must exist in entities.yaml; init inside its region
+    - { entity: square_green,  init_norm: [-0.45,  0.35] }   # correct (green/green)
+    - { entity: pentagon_blue, init_norm: [ 0.45,  0.35] }   # correct (blue/blue)
+    - { entity: star_yellow,   init_norm: [ 0.00, -0.45] }   # odd: yellow in red region

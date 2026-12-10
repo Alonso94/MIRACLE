@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "MIRACLE"
+version = "1.0.1"
+authors = [
+    {name = "Ali Younes"},
+    {name = "Vignesh Prasad"},
+    {name = "Davide Tateo"},
+    {name = "Georgia Chalvatzaki"},
+]
+description = "MIRACLE: Multi-embodiment Imitation and Robot Control from Actionless Demonstrations"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"  # Required for mjx
+dependencies = [
+    "mujoco>=3.7.0,<3.8.0",
+    "robot_descriptions>=1.10.0",
+    "scipy>=1.6.3",
+    "matplotlib>=3.10.1",
+    "imageio[ffmpeg]>=2.35.0",
+    "pygments>=2.9.0",
+    "torch>=2.7.0",
+    "gymnasium>=1.1.1",
+    "pynput>=1.8.1",
+    "pyyaml>=6.0",               # real_world config loading; reached from `import miracle`
+]
+
+[project.optional-dependencies]
+mjx = [
+    "mujoco-mjx>=3.7.0,<3.8.0",
+]
+# Real-world tabletop kit (real_world/arena_55cm): CAD generation, fiducial
+# perception, goal-card/marker rendering, and the real-state extraction loop.
+# Install with:   uv sync --extra realworld     (or  pip install -e ".[realworld]")
+realworld = [
+    "cadquery>=2.7",              # parametric CAD -> STL/STEP
+    "opencv-contrib-python>=4.7", # ArUco detection + marker generation
+    "svgwrite>=1.4",             # goal-card SVG
+    "reportlab>=4.0",            # goal-card / marker-sheet PDF
+    "qrcode>=8.0",               # optional documentation QR codes
+    "franky-control==1.1.4",     # pinned: the libfranka binding tested on the rig
+    "pyrealsense2",
+]
+# Rig version matrix tested with franky-control 1.1.4 (record per deployment in
+# the run metadata): Franka system / libfranka, Linux kernel + RT patch, Python
+# 3.10, and the robot-config hash. The ZED SDK (pyzed) is installed separately.
+
+[tool.setuptools]
+include-package-data = true
+
+# Auto-discover every miracle* subpackage so newly-added ones always ship. The
+# "miracle*" pattern keeps the top-level real_world/ arena kit (sdist-only, MANIFEST.in) and
+# scripts/ out of the wheel.
+[tool.setuptools.packages.find]
+include = ["miracle*"]
+
+[tool.setuptools.package-data]
+# Everything loaded at runtime must ship in the wheel so `pip install miracle`
+# just works: imitation demos, the semantic-embedding table (used by every
+# task/entity/robot), and the real-world arena configs (used by ArucoPoseProvider).
+"miracle.tasks" = ["demos/*.pkl"]
+"miracle.utils" = ["*.pkl"]
+"miracle.real_world" = ["configs/*.yaml"]

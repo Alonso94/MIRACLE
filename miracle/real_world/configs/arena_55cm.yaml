@@ -1,0 +1,240 @@
+# MIRACLE Real Arena 55 cm - master geometry / hardware configuration
+# Version: v0.1
+#
+# This file is the single source of truth for the physical kit dimensions.
+# The CAD generator (cad/generate_cad.py), the goal-card generator
+# (goals/generate_goals.py), the marker generator (markers/generate_markers.py)
+# and the perception pipeline (perception/) all read values from here so that
+# the printed hardware and the software stay in sync.
+
+version: "v0.1"
+name: "MIRACLE Real Arena 55cm"
+
+# ---------------------------------------------------------------------------
+# Active arena (the playable square the robot operates in)
+# ---------------------------------------------------------------------------
+active_size_mm: 550          # inner active square is exactly 550 x 550 mm
+half_size_mm: 275            # 550 / 2  -> normalized coordinate scale factor
+
+# Underlying physical board the arena is taped onto (e.g. MDF / acrylic sheet)
+board_size_mm: [620, 800]    # [width, depth] of the physical board
+
+# ---------------------------------------------------------------------------
+# Frame / walls (3D printed)
+# ---------------------------------------------------------------------------
+wall_width_mm: 12            # thickness of the wall (footprint into the board)
+wall_height_mm: 33           # = ledge(5) + overlay(3) + object(22) + 3 mm margin.
+                             # The overlay slot floor (ledge) is raised to 5 mm so
+                             # the overlay edge clears the loose goal sheets when it
+                             # is slid in/out (it no longer drags them). Objects sit
+                             # on the overlay (top at ledge+thickness=8 mm), so the
+                             # wall grew from 28 to keep >=3 mm containment.
+straight_wall_length_mm: 195 # length of each straight wall segment
+corner_leg_length_mm: 85     # length of each leg of an L-shaped corner piece
+
+# Per side the frame INNER opening = corner_leg + straight + straight + corner_leg
+#   = 85 + 195 + 195 + 85 = 560 mm.
+# The opening is 560 (not 550) so the 559 mm acrylic DROPS IN and is retained by
+# the walls (no re-cut). The 550 x 550 active area and all coordinates come from
+# the background ArUco markers (perception), NOT from the frame -- the frame's
+# only job is to hold the acrylic. 4 corner pieces + 8 straight pieces (two/side).
+
+# Edge treatments (mm) - keep objects from catching on edges
+inner_bottom_fillet_mm: 2.0  # large radius at the inner bottom edge
+inner_top_fillet_mm: 1.0     # small radius at the inner top edge
+outer_fillet_mm: 1.0         # cosmetic outer edge break
+
+# Underside: FLAT base (no groove). A flat bottom prints with full first-layer
+# adhesion and is simplest; stick the frame down with putty / tape on the flat
+# base if you want, or leave it loose (the acrylic's weight holds the setup).
+# Set tape_channel_depth_mm > 0 to bring back a recessed double-sided-tape channel.
+tape_channel_width_mm: 8.5
+tape_channel_depth_mm: 0.0
+
+# Joint between pieces: an INTEGRAL vertical dovetail (no loose pins, no
+# hardware). Every piece has a dovetail TONGUE printed on one end face and a
+# matching GROOVE on the other; lowering a piece between its neighbours slides
+# the tongue down into the groove. The dovetail flare locks the joint in-plane
+# (can't pull apart along the wall) and resists rotation; gravity + the closed
+# loop hold it down; lift a piece straight up to disassemble. The mating FACES
+# butt (tongue length == groove depth) so each side is still exactly 550 mm.
+# Assembly rule: orient every piece so its tongue end points the SAME way
+# (e.g. clockwise) around the frame, so a tongue always meets a groove.
+joint:
+  type: dovetail
+  tenon_length_mm: 6.0       # tongue protrusion = groove depth (into the neighbour)
+  root_width_mm: 5.0         # tongue width at the face (narrow end)
+  dovetail_angle_deg: 12.0   # flare per side; tip_width = root + 2*len*tan(angle)
+  clearance_mm: 0.25         # groove is this much oversize for an FDM slide fit
+  # tip width = 5 + 2*6*tan(12) = 7.55 mm  (< wall_width 12 -> fits with margin)
+
+# ---------------------------------------------------------------------------
+# Objects (3D printed pucks / blocks the robot pushes)
+# ---------------------------------------------------------------------------
+object_nominal_size_mm: 58   # bounding / nominal diameter of an object
+object_height_mm: 22         # total object height
+object_bottom_chamfer_mm: 1.8
+object_top_marker_recess_mm: 24   # central marker pad (24 -> a 20 mm tag fits);
+                                  # small enough that the reset sockets sit OUTSIDE
+                                  # it on every shape (incl. star/pentagon)
+object_top_recess_depth_mm: 0.6   # 0 disables the recess (flat top instead)
+object_marker_size_mm: 20         # printed ArUco tag size for objects (<= recess)
+object_star_inner_ratio: 0.72     # star inner/outer radius (fatter than 0.5 so the
+                                  # tapered socket opening still lands in material)
+
+# Reset sockets: two off-center tapered blind holes on the top face, placed
+# OUTSIDE the central marker pad (socket inner edge > pad edge). The tapered
+# pusher-pin self-centers into one of them so the robot can drag the object to a
+# target (x, y) during reset; two give a fallback if one is occluded.
+# Orientation is NOT controlled (FixColour/MoveToRegion score on position only).
+object_reset_socket_diameter_mm: 8.5  # bore = pin_tip + clearance
+object_reset_socket_depth_mm: 5.0
+object_reset_socket_offset_mm: 17.5   # tapered opening (offset +/- 5.25) clears
+                                      # the 24 pad (>12) and stays inside all shapes
+object_reset_socket_taper_mm: 1.0     # extra top-rim radius for self-centering
+
+# ---------------------------------------------------------------------------
+# Pusher tip (mounts to the Franka gripper - dimensions are generic)
+# ---------------------------------------------------------------------------
+pusher_width_mm: 40
+pusher_thickness_mm: 12
+pusher_height_mm: 45
+pusher_face_radius_mm: 60    # radius of the convex pushing face (large = gentle)
+
+# Tapered pusher-PIN tool (the flanged single-pin tool used for BOTH pushing
+# objects on their side AND dropping into the reset sockets to drag them).
+#
+# Flange = the Franka FR3 / Panda tool flange standard ISO 9409-1-50-4-M6:
+#   4 x M6 on a 50 mm bolt circle, 31.5 mm centering spigot, 6 mm dowel pin.
+# Mount it directly to the arm flange (hand removed). VERIFY against the Franka
+# flange drawing before printing -- confirm spigot diameter, hole orientation,
+# and the dowel-pin position for your unit.
+pusher_pin_tip_diameter_mm: 7.5   # cylindrical pin diameter (< socket bore)
+pusher_pin_length_mm: 70          # pin length below the flange
+pusher_pin_taper_mm: 4.0          # conical lead-in length at the tip
+pusher_pin_flange_standard: "ISO 9409-1-50-4-M6 (Franka FR3/Panda)"
+pusher_pin_flange_diameter_mm: 63 # flange OD (clears the 50 PCD + M6 heads)
+pusher_pin_flange_thickness_mm: 8
+pusher_pin_bolt_circle_mm: 50     # ISO d1 pitch circle diameter
+pusher_pin_bolt_hole_mm: 6.6      # M6 clearance
+pusher_pin_bolt_count: 4
+pusher_pin_bolt_angle_offset_deg: 45  # holes at 45/135/225/315
+pusher_pin_spigot_recess_mm: 31.6 # ISO d2 spigot clearance recess (mating face)
+pusher_pin_spigot_recess_depth_mm: 3.0
+pusher_pin_dowel_hole_mm: 6.0     # ISO alignment-pin hole diameter (0 to omit)
+# Two dowel/key holes 90 deg apart so the tool can be mounted in TWO directions
+# on the (4-fold symmetric) M6 circle. With the 4 bolts this gives 3 fixing
+# holes available on each half of the flange for either orientation.
+pusher_pin_dowel_angles_deg: [0, 90]
+
+# ---------------------------------------------------------------------------
+# Wrist camera holders -- the fields perception needs to SCRIPT the camera->pin
+# offset (perception.camera_ee_offset_mm). ZED-X-Mini / RealSense sit at the pad
+# centre (offset_mm out); the ZED 2 sits on the inner perpendicular tab. Keep in
+# sync with the full camera_mount block in real_world/arena_55cm/configs (CAD).
+# ---------------------------------------------------------------------------
+camera_mount:
+  offset_mm: 80                # flange centre -> pad camera (ZED-X-Mini / RealSense)
+  pad_radial_mm: 35
+  plate_thickness_mm: 3.0
+  zed_hole_dy_mm: 15.0         # ZED-X radial screw spacing (sets the ZED-2 tab inset)
+  body_clearance_mm: 8.0
+  fold_mm: 60                  # tilt handle bend radius
+  tilt_deg: 40
+
+# ---------------------------------------------------------------------------
+# Fiducial markers
+# ---------------------------------------------------------------------------
+marker_size_mm: 35           # printed black square side length of a tag
+marker_dictionary: "DICT_5X5_100"  # OpenCV ArUco predefined dictionary
+marker_border_bits: 1
+
+# ---------------------------------------------------------------------------
+# Goal cards (printed, laminated, taped to the board)
+# ---------------------------------------------------------------------------
+goal_card_size: "A5 landscape"     # 210 x 148 mm
+goal_card_size_mm: [210, 148]
+goal_card_safe_area_mm: [200, 140] # keep critical content inside this box
+goal_card_scale_check_mm: 100      # printed scale-check line length
+laminate_note: "A5 laminated card may create a slight raised edge; the clear overlay (see `surface`) removes the exposed edge entirely."
+recommended_tape: "none needed with the overlay; if taping, use residue-free microsuction tape, NOT permanent double-sided tape"
+
+# ---------------------------------------------------------------------------
+# Play surface / overlay (THE recommended setup -- single design)
+# ---------------------------------------------------------------------------
+# Goals are printed cards placed LOOSE on the white board; a clear overlay sheet
+# covers them and the objects slide ONLY on the overlay. No tape on goals.
+#
+# DROP-IN overlay (redesigned): the overlay is NOT slid into a closed groove and
+# NOT trapped by a lip. Each border piece has an inward LEDGE (a flange at the
+# bottom inner edge, `ledge_height_mm` tall, protruding `ledge_overhang_mm` into
+# the play area UNDER the overlay). The overlay simply rests on these ledges, is
+# bounded laterally by the walls, and is held down by its own weight -- so it
+# drops straight in and lifts straight out (no sliding, nothing on top of it).
+# TOP FINGER NOTCHES (a slot cut DOWN from the top of each straight wall to the
+# overlay edge) let you slide a finger or a flat screwdriver in from ABOVE and
+# lift the overlay out to swap goals -- no need to reach underneath.
+#
+# NO RE-CUT: the existing 559 mm acrylic is kept. The frame opening (560 mm)
+# holds it; the acrylic rests on the inner ledges (lying on the black ledge).
+overlay:
+  material: "extruded acrylic (PMMA XT), 3 mm"   # e.g. Hornbach 3 mm Acrylglas XT
+  thickness_mm: 3.0
+  cut_size_mm: [559, 559]           # KEEP YOUR EXISTING SHEET (no re-cut)
+  edge_clearance_mm: 0.5            # gap per side between overlay edge and wall (opening 560)
+  ledge_height_mm: 5.0              # ledge top above the board: overlay rests here, so
+                                    # the goal sheet sits in the 5 mm gap underneath.
+  ledge_overhang_mm: 8.0            # how far the ledge reaches inward to support the
+                                    # overlay (overlap = overhang - edge_clearance = 7.5 mm)
+  # Overlay top surface = ledge_height + thickness = 8 mm above the board.
+  # Two aligned features at the CENTRE of each straight wall (corners are plain):
+  finger_slot_width_mm: 30.0        # (a) rectangular TOP finger dent: the wall is
+                                    #     lowered to the overlay level (open top) so
+                                    #     you can reach the overlay edge from above.
+  lift_slot_width_mm: 14.0          # (b) a thin slot cut THROUGH the wall centre at
+  lift_slot_height_mm: 2.0          #     the overlay-bottom level: poke a flat stick
+                                    #     in from OUTSIDE the frame, under the overlay
+                                    #     edge, and lift it. Only `lift_slot_height`
+                                    #     (2 mm) of the ledge top is removed, so the
+                                    #     ledge still supports the overlay (stable).
+  alternative: "transparent PETG 2-3 mm also works (same drop-in fit)"
+  notes: >
+    Lay the loose goal card, drop the overlay onto the border ledges (it sits by
+    gravity), done. To swap goals: use the lift features at a wall centre (a top
+    notch, plus a thin slot through the wall so a flat stick poked in from outside
+    gets under the overlay) to lift it out, change the card, drop it back. Nothing
+    slides into a groove and nothing clamps the overlay.
+
+# Build-volume guard - every printed part must fit inside this
+printer_build_volume_mm: [250, 250, 250]
+
+# ---------------------------------------------------------------------------
+# Coordinate frame documentation
+# ---------------------------------------------------------------------------
+# Physical arena frame:
+#   - Origin (0, 0) at the geometric center of the active 550 x 550 mm square.
+#   - +x points to the operator's right, +y points away from the operator,
+#     measured in millimetres. Active area spans [-275, 275] mm on both axes.
+#
+# MIRACLE normalized frame:
+#   - MIRACLE uses a normalized square workspace [-1, 1] x [-1, 1].
+#   - IMPORTANT: MIRACLE's normalized frame is NOT a plain scaling of the
+#     world/arena frame. miracle/entities/base.py::to_normalized_coords applies
+#     a swap + flip in addition to the scale:
+#         norm_x = -(arena_y - center_y) / arena_size
+#         norm_y =  (arena_x - center_x) / arena_size
+#     With the real arena centered at (0,0) and arena_size = half_size_mm:
+#         miracle_x = -physical_y_mm / 275
+#         miracle_y =  physical_x_mm / 275
+#   - This is a +90 degree rotation of the physical frame. A heading measured
+#     in the physical arena frame becomes (heading + 90 deg) in MIRACLE frame.
+#
+# A "raw" convention (miracle_x = physical_x/275, miracle_y = physical_y/275)
+# is also provided for users who do not need to match the simulator exactly.
+coordinate_frame:
+  physical_origin: "center of active area"
+  physical_units: "mm"
+  physical_range_mm: [-275, 275]
+  default_convention: "miracle"   # one of: miracle | raw
+  fixed_z_normalized: 0.05        # MIRACLE fixes entity z to 0.05 in state
+  notes: "See miracle/real_world/perception/perception.py for the implementation."

@@ -1,0 +1,111 @@
+# MIRACLE Real Arena 55 cm - fiducial marker configuration
+# Version: v0.1
+#
+# Default perception uses OpenCV ArUco markers. AprilTag is documented as an
+# alternative in perception/camera_calibration.md, but the reproducible v0.1
+# pipeline is ArUco-based.
+#
+# QR codes are OPTIONAL and are used only for documentation links / asset IDs.
+# They are NOT used for pose estimation.
+
+version: "v0.1"
+
+aruco:
+  dictionary: "DICT_5X5_100"   # cv2.aruco.DICT_5X5_100
+  marker_size_mm: 35           # black square side length when printed (CORNER tags)
+  # Object tags are printed SMALLER to fit the object's marker recess. The wrist
+  # camera does a full solvePnP on an object tag (WristRefine), so it needs the
+  # TRUE object-tag size -- using the 35 mm corner size for a 20 mm tag makes
+  # solvePnP place it 35/20 = 1.75x too far, a ~90 mm systematic position error.
+  # Must match arena_55cm.yaml object_marker_size_mm.
+  object_marker_size_mm: 20
+  border_bits: 1
+  # Sub-pixel corner refinement is recommended in the detector parameters.
+
+# ---------------------------------------------------------------------------
+# Marker ID allocation
+# ---------------------------------------------------------------------------
+# Ranges are kept disjoint so a single detection pass can classify every tag
+# by ID alone. Object IDs here MUST match configs/entities.yaml::marker_id.
+id_ranges:
+  arena_corners: [0, 9]    # global reference frame markers (the 4 corner tags)
+  objects:       [10, 25]  # movable pushable objects (4x4 grid: 4 shapes x 4 colours)
+  goal_cards:    [30, 39]  # one per colour, centred in the goal-region prints
+# No robot markers: the robot is located by the automated wrist-camera
+# calibration (corner tags + robot-world hand-eye) and FK -- see
+# perception/wrist_calibration.py.
+
+# Reference markers establish the image -> arena homography. A 35 mm tag CANNOT
+# be centered exactly on the inner arena corner (it would intrude ~17.5 mm into
+# the play area or sit on the wall). Instead place the four tags FLAT ON THE
+# WHITE BOARD, just beyond the FRONT and BACK walls, at the measured positions
+# below. These positions (|x|=285 > 275, |y|=330 > 287 wall) sit fully outside
+# the active area, BRACKET the arena on both axes (good homography), and fit the
+# 620 x 800 board (x in 267.5..302.5 <= 310; y in 312.5..347.5 <= 400).
+#
+# Placement: mark these 4 points on the board (the registration template / a
+# tape measure from arena center) and lay each tag flat with its center on the
+# mark. For best accuracy, MEASURE the true centers and overwrite below, or keep
+# the camera near top-down and undistort wide lenses (the tags sit ~24 mm below
+# the object-marker plane; see perception/camera_calibration.md). Optionally
+# mount the tags on ~24 mm risers so they share the object-marker plane.
+# Arena corner markers, placed INSIDE the active area at the four corners (under
+# the transparent overlay; objects slide over them). They define the image->arena
+# homography and bracket the play area tightly for accurate relative positioning
+# between the robot base, the arena, and the object tags. Centres are inset so a
+# 35 mm tag stays fully inside the 550 mm square (|245| + 17.5 = 262.5 < 275).
+#
+# Tip: an object can briefly cover a corner tag during play. The camera/board are
+# fixed, so compute the homography ONCE at setup (corners clear) and reuse it;
+# you do not need all four every frame.
+#
+# Convention: the Franka base is on the +y side, so +y corners are NEAR robot.
+reference_markers:
+  - id: 0
+    name: "corner_near_left"
+    label: "NEAR robot - left"
+    near_robot: true
+    physical_xy_mm: [-245, 245]    # (x, y) in physical arena frame, mm
+  - id: 1
+    name: "corner_near_right"
+    label: "NEAR robot - right"
+    near_robot: true
+    physical_xy_mm: [245, 245]
+  - id: 2
+    name: "corner_far_right"
+    label: "FAR from robot - right"
+    near_robot: false
+    physical_xy_mm: [245, -245]
+  - id: 3
+    name: "corner_far_left"
+    label: "FAR from robot - left"
+    near_robot: false
+    physical_xy_mm: [-245, -245]
+
+# Goal-region markers: ONE PER PHYSICAL CARD (not one per colour -- two cards
+# of the same colour, e.g. two green goals, get two distinct ids so perception
+# can tell them apart; see goal_green_2 below). Place the matching tag at the
+# CENTRE of its goal region on the board (see the per-task maps in the print
+# pack). Each id's region SIZE lives in configs/entities.yaml::goal_regions
+# (nominal_size_mm), keyed by this same marker_id -- mirrors how object sizes
+# are keyed by marker_id in entities.yaml::objects. IDs are disjoint in the
+# goal range 30-39.
+goal_region_markers:
+  - id: 30
+    name: "goal_red"
+    color_name: red
+  - id: 31
+    name: "goal_green"
+    color_name: green
+  - id: 32
+    name: "goal_blue"
+    color_name: blue
+  - id: 33
+    name: "goal_yellow"
+    color_name: yellow
+  - id: 35
+    name: "goal_green_2"
+    color_name: green
+  - id: 36
+    name: "goal_green_3"
+    color_name: green

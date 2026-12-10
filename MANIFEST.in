@@ -1,0 +1,11 @@
+# Include the optional real-world tabletop kit (scripts, configs, generated
+# CAD/goal/marker assets) in the source distribution. The kit is intended to be
+# used from a repository checkout (clone), not imported from the installed
+# wheel; `pip install ".[realworld]"` only installs its Python dependencies.
+recursive-include real_world *.py *.yaml *.md *.txt
+recursive-include real_world/arena_55cm/stl *.stl
+recursive-include real_world/arena_55cm/step *.step
+recursive-include real_world/arena_55cm/goals *.svg *.pdf
+recursive-include real_world/arena_55cm/markers *.pdf
+recursive-include real_world/arena_55cm/markers/png *.png
+global-exclude __pycache__/* *.pyc

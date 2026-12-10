@@ -1,0 +1,184 @@
+# MIRACLE Real Arena 55 cm - entity registry
+# Version: v0.1
+#
+# Maps physical fiducial marker IDs to MIRACLE-compatible entity metadata.
+# The perception pipeline (miracle/real_world/perception/perception.py) uses this file
+# to attach semantics to detected tags and to build a MIRACLE-style state.
+#
+# semantic_key follows MIRACLE naming: "{shape_type}_{color_name}" for objects,
+# "goal_{color_name}" for goal regions, and "robot" for the robot. See
+# miracle/utils/semantic_embedding.py and miracle/entities/utils.py.
+
+version: "v0.1"
+
+# Allowed vocabulary (mirrors miracle/entities/utils.py)
+shape_types:  [circle, square, pentagon, star]
+color_names:  [red, green, blue, yellow]
+
+# ---------------------------------------------------------------------------
+# Movable objects (3D printed pucks the robot pushes)
+# ---------------------------------------------------------------------------
+objects:
+  # marker_yaw_offset_deg: angle (deg) from the tag's TL->TR edge to the
+  # object's socket axis; perception subtracts it so reported yaw = socket
+  # axis. 0 when glued per the print-pack dots; MUST be measured for the
+  # circle objects (circular recess). Fill in with calibrate_marker_yaw.py.
+  - entity_name: circle_red
+    shape_type: circle
+    color_name: red
+    marker_id: 10
+    nominal_size_mm: 58
+    height_mm: 22
+    semantic_key: circle_red
+    movable: true
+    is_goal_region: false
+    is_object: true
+    marker_yaw_offset_deg: 0.0
+
+  - entity_name: square_green
+    shape_type: square
+    color_name: green
+    marker_id: 11
+    nominal_size_mm: 58
+    height_mm: 22
+    semantic_key: square_green
+    movable: true
+    is_goal_region: false
+    is_object: true
+    marker_yaw_offset_deg: 0.0
+
+  - entity_name: pentagon_blue
+    shape_type: pentagon
+    color_name: blue
+    marker_id: 12
+    nominal_size_mm: 58
+    height_mm: 22
+    semantic_key: pentagon_blue
+    movable: true
+    is_goal_region: false
+    is_object: true
+    marker_yaw_offset_deg: 0.0
+
+  - entity_name: star_yellow
+    shape_type: star
+    color_name: yellow
+    marker_id: 13
+    nominal_size_mm: 58
+    height_mm: 22
+    semantic_key: star_yellow
+    movable: true
+    is_goal_region: false
+    is_object: true
+    marker_yaw_offset_deg: 0.0
+
+  # --- additional objects for the other tasks (MatchRegions, MakeLine,
+  # Cluster, FindDupe): more colours per shape. Print each in its colour and
+  # stick its tag. All share the same 58 mm / 22 mm geometry. IDs 14-19 stay in
+  # the objects range [10,19]. semantic_key follows shape_colour naming.
+  - { entity_name: circle_blue,    shape_type: circle,   color_name: blue,   marker_id: 14, nominal_size_mm: 58, height_mm: 22, semantic_key: circle_blue,    movable: true, is_goal_region: false, is_object: true, marker_yaw_offset_deg: 0 }
+  - { entity_name: square_red,     shape_type: square,   color_name: red,    marker_id: 15, nominal_size_mm: 58, height_mm: 22, semantic_key: square_red,     movable: true, is_goal_region: false, is_object: true, marker_yaw_offset_deg: 0 }
+  - { entity_name: pentagon_green, shape_type: pentagon, color_name: green,  marker_id: 16, nominal_size_mm: 58, height_mm: 22, semantic_key: pentagon_green, movable: true, is_goal_region: false, is_object: true, marker_yaw_offset_deg: 0 }
+  - { entity_name: star_blue,      shape_type: star,     color_name: blue,   marker_id: 17, nominal_size_mm: 58, height_mm: 22, semantic_key: star_blue,      movable: true, is_goal_region: false, is_object: true, marker_yaw_offset_deg: 0 }
+  - { entity_name: circle_green,   shape_type: circle,   color_name: green,  marker_id: 18, nominal_size_mm: 58, height_mm: 22, semantic_key: circle_green,   movable: true, is_goal_region: false, is_object: true, marker_yaw_offset_deg: 0 }
+  - { entity_name: square_yellow,  shape_type: square,   color_name: yellow, marker_id: 19, nominal_size_mm: 58, height_mm: 22, semantic_key: square_yellow,  movable: true, is_goal_region: false, is_object: true, marker_yaw_offset_deg: 0 }
+  # --- completing the 4x4 grid (all 4 shapes x 4 colours): ids 20-25 ---
+  - { entity_name: circle_yellow,  shape_type: circle,   color_name: yellow, marker_id: 20, nominal_size_mm: 58, height_mm: 22, semantic_key: circle_yellow,  movable: true, is_goal_region: false, is_object: true, marker_yaw_offset_deg: 0 }
+  - { entity_name: square_blue,    shape_type: square,   color_name: blue,   marker_id: 21, nominal_size_mm: 58, height_mm: 22, semantic_key: square_blue,    movable: true, is_goal_region: false, is_object: true, marker_yaw_offset_deg: 0 }
+  - { entity_name: pentagon_red,   shape_type: pentagon, color_name: red,    marker_id: 22, nominal_size_mm: 58, height_mm: 22, semantic_key: pentagon_red,   movable: true, is_goal_region: false, is_object: true, marker_yaw_offset_deg: 0 }
+  - { entity_name: pentagon_yellow,shape_type: pentagon, color_name: yellow, marker_id: 23, nominal_size_mm: 58, height_mm: 22, semantic_key: pentagon_yellow,movable: true, is_goal_region: false, is_object: true, marker_yaw_offset_deg: 0 }
+  - { entity_name: star_red,       shape_type: star,     color_name: red,    marker_id: 24, nominal_size_mm: 58, height_mm: 22, semantic_key: star_red,       movable: true, is_goal_region: false, is_object: true, marker_yaw_offset_deg: 0 }
+  - { entity_name: star_green,     shape_type: star,     color_name: green,  marker_id: 25, nominal_size_mm: 58, height_mm: 22, semantic_key: star_green,     movable: true, is_goal_region: false, is_object: true, marker_yaw_offset_deg: 0 }
+
+# ---------------------------------------------------------------------------
+# Goal regions (printed on laminated goal cards; see configs/goals.yaml)
+# These are static targets, not tracked by an object marker. Their marker_id
+# refers to the goal-card identity tag (see markers.yaml::goal_region_markers).
+# One entry per PHYSICAL CARD (not per colour): every distinct printed goal card
+# has its OWN marker_id so no two cards share a tag. A colour may have several
+# cards (e.g. FixColour places two green regions at once -> goal_green /
+# goal_green_2 / goal_green_3). nominal_size_mm here is APPROXIMATE and only feeds
+# the standalone _index() path; the task-referenced _match() path takes the exact
+# region size from the simulator. Marker-id -> card allocation (listed order per
+# colour) is produced by real_world/arena_55cm/goals/generate_print_pack.py.
+# ---------------------------------------------------------------------------
+goal_regions:
+  - entity_name: goal_red
+    shape_type: region
+    color_name: red
+    marker_id: 30
+    nominal_size_mm: 200
+    height_mm: 0
+    semantic_key: goal_red
+    movable: false
+    is_goal_region: true
+    is_object: false
+
+  - entity_name: goal_green
+    shape_type: region
+    color_name: green
+    marker_id: 31
+    nominal_size_mm: 179   # MatchRegions green region (~192 x 165 mm)
+    height_mm: 0
+    semantic_key: goal_green
+    movable: false
+    is_goal_region: true
+    is_object: false
+
+  - entity_name: goal_blue
+    shape_type: region
+    color_name: blue
+    marker_id: 32
+    nominal_size_mm: 200
+    height_mm: 0
+    semantic_key: goal_blue
+    movable: false
+    is_goal_region: true
+    is_object: false
+
+  - entity_name: goal_yellow
+    shape_type: region
+    color_name: yellow
+    marker_id: 33
+    nominal_size_mm: 200
+    height_mm: 0
+    semantic_key: goal_yellow
+    movable: false
+    is_goal_region: true
+    is_object: false
+
+  - entity_name: goal_green_2
+    shape_type: region
+    color_name: green
+    marker_id: 35
+    nominal_size_mm: 123   # FixColour green region A (~117 x 129 mm)
+    height_mm: 0
+    semantic_key: goal_green
+    movable: false
+    is_goal_region: true
+    is_object: false
+
+  - entity_name: goal_green_3
+    shape_type: region
+    color_name: green
+    marker_id: 36
+    nominal_size_mm: 126   # FixColour green region B (~126 x 126 mm)
+    height_mm: 0
+    semantic_key: goal_green
+    movable: false
+    is_goal_region: true
+    is_object: false
+
+# ---------------------------------------------------------------------------
+# Robot (optional; pose may come from Franka FK rather than a marker)
+# ---------------------------------------------------------------------------
+robot:
+  - entity_name: robot
+    shape_type: robot
+    color_name: none
+    marker_id: null          # typically from Franka FK / pusher-tip marker
+    nominal_size_mm: 40       # pusher tip width
+    height_mm: 45
+    semantic_key: robot
+    movable: true
+    is_goal_region: false
+    is_object: false

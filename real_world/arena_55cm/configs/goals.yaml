@@ -1,0 +1,64 @@
+# MIRACLE Real Arena 55 cm - goal card definitions
+# Version: v0.1
+#
+# Drives goals/generate_goals.py. Coordinates are in MIRACLE normalized units
+# [-1, 1] using the default "miracle" convention (see arena_55cm.yaml).
+# Sizes printed on the cards are in millimetres.
+#
+# Task names mirror miracle/tasks/: MoveToRegion, MatchRegions, MoveToCorner,
+# MakeLine, plus an empty calibration card.
+
+version: "v0.1"
+card_label_prefix: "MIRACLE Real Arena 55cm"
+
+# NOTE on region tasks (move_to_region, match_regions): their region geometry
+# (color, center, size) is read DIRECTLY from the simulator task at generation
+# time (generate_goals.region_geometry), so the printed card matches
+# score_on_end_of_traj() exactly (simulator-matched, Option A). Do NOT hardcode
+# region center/size here -- it would drift from scoring. These cards print on
+# A4 at true 1:1 board scale; place the card's center crosshair on the board
+# mark at the printed board_center_mm. (selftest_goals_vs_tasks.py enforces it.)
+cards:
+  - key: move_to_region
+    task: MoveToRegion
+    marker_id: 30
+    title: "Move To Region"
+    simulator_matched: true
+    annotations:
+      - "Move the robot/pusher fully into the colored region."
+
+  - key: match_regions
+    task: MatchRegions
+    marker_id: 31
+    title: "Match Regions"
+    simulator_matched: true
+    annotations:
+      - "Push the target-color objects into the colored region."
+
+  - key: move_to_corner
+    task: MoveToCorner
+    marker_id: 32
+    title: "Move To Corner"
+    # MIRACLE MoveToCorner target is the top-left corner [-1, 1]
+    corner_norm: [-1.0, 1.0]
+    annotations:
+      - "Push the object into the marked corner."
+
+  - key: make_line
+    task: MakeLine
+    marker_id: 33
+    title: "Make Line"
+    grid:
+      subtle: true
+      reference_line: true   # draw a faint optional reference line
+    annotations:
+      - "Arrange all objects into a straight line (any orientation)."
+
+  - key: calibration
+    task: Calibration
+    marker_id: 34
+    title: "Calibration Grid"
+    grid:
+      subtle: false
+    annotations:
+      - "Empty grid with axes and 100 mm scale check for setup/QA."

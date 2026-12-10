@@ -1,0 +1,13 @@
+# Dependencies for the MIRACLE Real Arena 55cm artifact package.
+# These are OPTIONAL extras for generating/using the real-world kit and are
+# intentionally separate from the core MIRACLE simulator dependencies.
+#
+#   pip install -r real_world/arena_55cm/requirements.txt
+#
+cadquery>=2.7            # parametric CAD -> STL/STEP (cad/generate_cad.py)
+opencv-contrib-python>=4.7  # ArUco detection + marker generation
+svgwrite>=1.4            # goal-card SVG output
+reportlab>=4.0           # goal-card + marker-sheet PDF output
+qrcode>=8.0              # optional documentation QR codes
+PyYAML>=6.0              # config loading
+numpy>=1.23
